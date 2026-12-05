@@ -1,0 +1,77 @@
+name: impression3d
+services:
+  impression3d:
+    image: ghcr.io/cedwik/impression3d:latest
+    container_name: impression3d
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - target: 8430
+        published: "8430"
+        protocol: tcp
+    environment:
+      BOUTIQUE_CODE: "change-moi"
+      TZ: "Europe/Brussels"
+    volumes:
+      - type: bind
+        source: /DATA/AppData/impression3d/data
+        target: /data
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
+    x-casaos:
+      envs:
+        - container: BOUTIQUE_CODE
+          description:
+            en_us: Access code for the administration page
+            fr_fr: Code d'accès à la page d'administration
+      ports:
+        - container: "8430"
+          description:
+            en_us: Web interface
+            fr_fr: Interface web
+      volumes:
+        - container: /data
+          description:
+            en_us: Settings, orders and customer files
+            fr_fr: Réglages, commandes et fichiers des clients
+
+  watchtower:
+    image: nickfedor/watchtower:latest
+    container_name: impression3d-watchtower
+    restart: unless-stopped
+    environment:
+      TZ: "Europe/Brussels"
+      WATCHTOWER_LABEL_ENABLE: "true"
+      WATCHTOWER_CLEANUP: "true"
+      WATCHTOWER_POLL_INTERVAL: "600"
+    volumes:
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+
+x-casaos:
+  architectures:
+    - amd64
+  main: impression3d
+  store_app_id: impression3d
+  author: Cedwik
+  developer: Cedwik
+  category: Utilities
+  icon: https://cdn.jsdelivr.net/gh/Cedwik/Impression3D@main/web/icone.svg
+  index: /
+  port_map: "8430"
+  scheme: http
+  title:
+    en_us: Impression 3D
+    fr_fr: Impression 3D
+  tagline:
+    en_us: 3D printing shop, test version
+    fr_fr: Boutique d'impression 3D à la commande, version de test
+  description:
+    en_us: Catalogue, instant STL quote, cart and order list. Updated automatically from GitHub.
+    fr_fr: Catalogue, devis STL immédiat, panier et liste de commandes. Mise à jour automatique depuis GitHub.
+  tips:
+    before_install:
+      en_us: Change BOUTIQUE_CODE to your own access code (8 characters or more). Otherwise a random code is generated and shown in the container logs.
+      fr_fr: Remplacez BOUTIQUE_CODE (change-moi) par votre propre code d'accès (8 caractères ou plus). Sinon, un code aléatoire est généré et affiché dans les journaux du conteneur.

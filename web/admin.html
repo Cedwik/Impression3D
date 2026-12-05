@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<title>Administration — Atelier 3D</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="icon" href="/icone.svg">
+<link rel="stylesheet" href="/style.css?v=__V__">
+<script src="/app.js?v=__V__"></script>
+</head>
+<body>
+<main class="wrap pile" style="gap:24px;padding-top:20px;padding-bottom:64px">
+  <h1>Administration</h1>
+  <p class="msg" id="msg" hidden role="status"></p>
+  <form class="boite pile" id="connexion" style="max-width:420px">
+    <div class="champ"><label for="code">Code d'accès</label><input id="code" type="password" autocomplete="current-password" required></div>
+    <button class="btn" type="submit">Se connecter</button>
+  </form>
+  <div id="espace" hidden class="pile" style="gap:32px">
+    <section class="pile">
+      <div class="rang entre"><h2>Commandes</h2><button class="btn clair mini" type="button" id="rafraichir">Actualiser</button></div>
+      <div class="boite defile"><table><thead><tr><th>N°</th><th>Date</th><th>Client</th><th>Articles</th><th class="d">Total</th><th>Statut</th></tr></thead><tbody id="commandes"></tbody></table></div>
+    </section>
+    <form class="pile" id="reglages" style="gap:20px">
+      <h2>Réglages</h2>
+      <div class="boite pile"><h3>Boutique</h3><div class="champs" id="gBoutique"></div></div>
+      <div class="boite pile"><h3>Prix</h3><div class="champs" id="gPrix"></div><label class="rang" style="font-weight:400"><input type="checkbox" id="tva" style="width:18px;height:18px"> Je facture la TVA (21 %). Décoché : régime de franchise.</label></div>
+      <div class="boite pile"><h3>Estimation des fichiers clients</h3><div class="champs" id="gEstim"></div></div>
+      <div class="boite pile"><div class="rang entre"><h3>Couleurs</h3><button class="btn clair mini" type="button" id="plusCouleur">Ajouter une couleur</button></div><div class="pile" id="gCouleurs" style="gap:10px"></div></div>
+      <div class="boite pile"><div class="rang entre"><h3>Catalogue</h3><button class="btn clair mini" type="button" id="plusProduit">Ajouter un modèle</button></div><div class="pile" id="gProduits" style="gap:14px"></div></div>
+      <button class="btn" type="submit" style="align-self:flex-start">Enregistrer les réglages</button>
+    </form>
+  </div>
+</main>
+<script>
+(function () {
+  var el = I3D.el, q = function (i) { return document.getElementById(i); }, jeton = null, R = null;
+  try { jeton = sessionStorage.getItem('i3d-admin'); } catch (e) {}
+  function msg(t, ok) { q('msg').hidden = !t; q('msg').textContent = t || ''; q('msg').className = 'msg' + (ok ? ' ok' : ''); }
+  function appel(chemin, o) {
+    o = o || {}; o.jeton = jeton;
+    return I3D.api(chemin, o).catch(function (e) { if (e.code === 401) { jeton = null; q('espace').hidden = true; q('connexion').hidden = false; } throw e; });
+  }
+  var PRIX = [['bobine', 'Prix de la bobine (€/kg)'], ['puissance', 'Puissance moyenne (W)'], ['kwh', 'Électricité (€/kWh)'], ['machine', 'Prix de l\'imprimante (€)'], ['vie', 'Durée de vie (h)'], ['echec', 'Impressions ratées (%)'], ['manut', 'Manutention par pièce (min)'], ['taux', 'Taux horaire (€/h)'], ['colis', 'Emballage par commande (€)'], ['marge', 'Marge (%)'], ['mini', 'Prix minimum par pièce (€)']];
+  var ESTIM = [['densite', 'Densité du PLA (g/cm³)'], ['debit', 'Débit moyen (g/h)'], ['demarrage', 'Temps de démarrage (min)'], ['paroi', 'Épaisseur de coque (mm)']];
+  function champ(id, lib, val, type) { return el('div', { class: 'champ' }, el('label', { for: id, text: lib }), el('input', { id: id, type: type || 'number', step: 'any', value: val })); }
+  function ligneCouleur(c) {
+    var l = el('div', { class: 'rang' }, el('input', { type: 'color', value: c.hex, 'aria-label': 'Teinte', style: 'width:46px;height:46px;padding:2px' }), el('input', { type: 'text', value: c.nom, 'aria-label': 'Nom de la couleur', style: 'flex:1 1 160px;width:auto', 'data-id': c.id || '' }));
+    l.appendChild(el('button', { class: 'btn clair mini', type: 'button', text: 'Supprimer', onclick: function () { l.remove(); } }));
+    return l;
+  }
+  function ligneProduit(p) {
+    var l = el('div', { class: 'pile', style: 'gap:8px;border-top:1px solid var(--line);padding-top:12px', 'data-id': p.id || '' });
+    function c(k, lib, type, style) { return el('div', { class: 'champ', style: style || '' }, el('label', {}, lib, el('input', { type: type || 'text', step: 'any', value: p[k] == null ? '' : p[k], 'data-k': k }))); }
+    l.append(el('div', { class: 'champs' }, c('nom', 'Nom'), c('categorie', 'Catégorie'), c('poids', 'Poids (g)', 'number'), c('minutes', 'Durée (min)', 'number')),
+      c('description', 'Description'),
+      el('button', { class: 'btn clair mini', type: 'button', text: 'Supprimer ce modèle', style: 'align-self:flex-start', onclick: function () { l.remove(); } }));
+    return l;
+  }
+  function remplir(r) {
+    R = r;
+    q('gBoutique').replaceChildren(champ('bNom', 'Nom de la boutique', r.boutique.nom, 'text'), champ('bDelai', 'Délai d\'expédition (jours ouvrables)', r.boutique.delai),
+      champ('pl0', 'Plateau X (mm)', r.plateau[0]), champ('pl1', 'Plateau Y (mm)', r.plateau[1]), champ('pl2', 'Plateau Z (mm)', r.plateau[2]));
+    q('gPrix').replaceChildren.apply(q('gPrix'), PRIX.map(function (x) { return champ('p-' + x[0], x[1], r.params[x[0]]); }));
+    q('gEstim').replaceChildren.apply(q('gEstim'), ESTIM.map(function (x) { return champ('p-' + x[0], x[1], r.params[x[0]]); }));
+    q('tva').checked = !!r.params.tva;
+    q('gCouleurs').replaceChildren.apply(q('gCouleurs'), r.couleurs.map(ligneCouleur));
+    q('gProduits').replaceChildren.apply(q('gProduits'), r.produits.map(ligneProduit));
+  }
+  function commandes() {
+    return appel('/api/admin/commandes').then(function (d) {
+      var tb = q('commandes'); tb.textContent = '';
+      if (!d.commandes.length) tb.appendChild(el('tr', {}, el('td', { colspan: 6, class: 'muted', text: 'Aucune commande pour le moment.' })));
+      d.commandes.forEach(function (c) {
+        var articles = el('td', {});
+        c.lignes.forEach(function (l) {
+          var ligne = el('div', { class: 'petit' }, l.quantite + ' × ' + l.libelle + ' (' + l.couleurNom + ', ' + l.poids + ' g, ' + I3D.duree(l.minutes) + ') ');
+          if (l.devisId) ligne.appendChild(el('button', { class: 'btn clair mini', type: 'button', text: 'Télécharger le STL', onclick: function () {
+            fetch('/api/admin/fichiers/' + l.devisId, { headers: { Authorization: 'Bearer ' + jeton } }).then(function (r) { if (!r.ok) throw new Error('Fichier introuvable.'); return r.blob(); })
+              .then(function (b) { var a = el('a', { href: URL.createObjectURL(b), download: l.libelle }); document.body.appendChild(a); a.click(); a.remove(); }).catch(function (e) { msg(e.message); });
+          } }));
+          articles.appendChild(ligne);
+        });
+        var sel = el('select', { 'aria-label': 'Statut de la commande ' + c.numero, style: 'min-width:150px' });
+        d.statuts.forEach(function (s) { sel.appendChild(el('option', { text: s, selected: s === c.statut })); });
+        sel.addEventListener('change', function () { appel('/api/admin/commandes/' + c.numero, { method: 'PUT', corps: { statut: sel.value } }).then(function () { msg('Commande n° ' + c.numero + ' : ' + sel.value + '.', true); }).catch(function (e) { msg(e.message); }); });
+        tb.appendChild(el('tr', {}, el('td', { class: 'mono', text: c.numero }), el('td', { class: 'petit', text: new Date(c.date).toLocaleString('fr-BE', { dateStyle: 'short', timeStyle: 'short' }) }),
+          el('td', { class: 'petit' }, el('strong', { text: c.client.nom }), el('br'), c.client.email, c.client.adresse ? el('br') : null, c.client.adresse || '', c.client.remarque ? el('br') : null, c.client.remarque ? '« ' + c.client.remarque + ' »' : ''),
+          articles, el('td', { class: 'd mono', text: I3D.eur(c.total) }), el('td', {}, sel)));
+      });
+    });
+  }
+  function ouvrir() {
+    return Promise.all([commandes(), appel('/api/admin/reglages').then(remplir)]).then(function () { q('connexion').hidden = true; q('espace').hidden = false; msg(''); });
+  }
+  q('connexion').addEventListener('submit', function (e) {
+    e.preventDefault();
+    I3D.api('/api/admin/connexion', { method: 'POST', corps: { code: q('code').value } }).then(function (r) {
+      jeton = r.jeton; try { sessionStorage.setItem('i3d-admin', jeton); } catch (x) {} q('code').value = ''; return ouvrir();
+    }).catch(function (err) { msg(err.message); });
+  });
+  q('rafraichir').addEventListener('click', function () { commandes().catch(function (e) { msg(e.message); }); });
+  q('plusCouleur').addEventListener('click', function () { q('gCouleurs').appendChild(ligneCouleur({ nom: '', hex: '#888888' })); });
+  q('plusProduit').addEventListener('click', function () { q('gProduits').appendChild(ligneProduit({ poids: 50, minutes: 120 })); });
+  q('reglages').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var params = { tva: q('tva').checked };
+    PRIX.concat(ESTIM).forEach(function (x) { params[x[0]] = Number(q('p-' + x[0]).value); });
+    var corps = {
+      boutique: { nom: q('bNom').value, delai: Number(q('bDelai').value) }, params: params,
+      plateau: [0, 1, 2].map(function (i) { return Number(q('pl' + i).value); }),
+      couleurs: Array.prototype.map.call(q('gCouleurs').children, function (l) { var i = l.querySelectorAll('input'); return { id: i[1].getAttribute('data-id'), nom: i[1].value, hex: i[0].value }; }),
+      produits: Array.prototype.map.call(q('gProduits').children, function (l) { var p = { id: l.getAttribute('data-id') }; l.querySelectorAll('[data-k]').forEach(function (i) { p[i.getAttribute('data-k')] = i.value; }); return p; })
+    };
+    appel('/api/admin/reglages', { method: 'PUT', corps: corps }).then(function (r) { remplir(r); msg('Réglages enregistrés. Les prix du site sont à jour.', true); window.scrollTo(0, 0); }).catch(function (err) { msg(err.message); window.scrollTo(0, 0); });
+  });
+  I3D.entete('admin').then(function () { if (jeton) ouvrir().catch(function () {}); });
+})();
+</script>
+</body>
+</html>
