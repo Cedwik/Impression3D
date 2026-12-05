@@ -15,15 +15,19 @@ Les mises à jour arrivent toutes seules : chaque modification du dépôt recons
 
 Si l'image ne se télécharge pas (« unauthorized »), le paquet est encore privé : sur GitHub, profil → *Packages* → `impression3d` → *Package settings* → *Change visibility* → *Public*.
 
+## Technique
+
+Tout est écrit en Rust (axum) : le serveur calcule les prix, lit les STL, génère les pages HTML et garde les données. Le site n'utilise **aucun JavaScript** : chaque action est un formulaire, le panier tient dans un cookie. La feuille de style est embarquée dans le programme, l'image ne contient qu'un seul exécutable.
+
 ## Ce que fait le site
 
 | Page | Rôle |
 | --- | --- |
 | `/` | Accueil et catalogue |
-| `/produit.html?id=…` | Fiche d'un modèle : couleur, quantité, ajout au panier |
-| `/devis.html` | Dépôt d'un STL, estimation du poids et de la durée, prix |
-| `/panier.html` | Récapitulatif chiffré par le serveur, enregistrement de la commande |
-| `/admin.html` | Commandes (statut, téléchargement des STL) et réglages (prix, couleurs, catalogue) |
+| `/produit/…` | Fiche d'un modèle : couleur, quantité, ajout au panier |
+| `/devis` | Dépôt d'un STL, estimation du poids et de la durée, prix |
+| `/panier` | Récapitulatif chiffré par le serveur, enregistrement de la commande |
+| `/admin` | Commandes (statut, téléchargement des STL) et réglages (prix, couleurs, catalogue) |
 
 ## Prix
 
@@ -43,6 +47,7 @@ Tout est dans `/DATA/AppData/impression3d/data` : `reglages.json`, `commandes.js
 ## Lancer en local
 
 ```
-BOUTIQUE_CODE=mon-code-secret node server/server.js   # http://localhost:8430
-node --test                                           # tests du calcul de prix et de la lecture STL
+cd server
+BOUTIQUE_CODE=mon-code-secret cargo run --release   # http://localhost:8430
+cargo test                                          # tests du calcul de prix, de la lecture STL et des formulaires
 ```

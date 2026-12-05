@@ -58,7 +58,7 @@ x-casaos:
   author: Cedwik
   developer: Cedwik
   category: Utilities
-  icon: https://cdn.jsdelivr.net/gh/Cedwik/Impression3D@main/web/icone.svg
+  icon: https://cdn.jsdelivr.net/gh/Cedwik/Impression3D@main/server/icone.svg
   index: /
   port_map: "8430"
   scheme: http
